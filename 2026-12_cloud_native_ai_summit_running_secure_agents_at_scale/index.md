@@ -143,6 +143,27 @@ Runtime references, not harness upgrades or new benchmark runs: [agent-sandbox v
 
 ----
 
+## OpenSandbox unifies sandbox APIs
+
+- AAIF project with lifecycle and execution APIs
+- Docker locally; Kubernetes for cluster deployments
+- Commands, files, code, and workload endpoints
+- Kubernetes providers: **BatchSandbox** or **agent-sandbox**
+
+<p class="takeaway">These projects can compose, not just compete.</p>
+
+
+Note:
+OpenSandbox adds an application-facing API layer, not a sixth backend in this proxy. The default Kubernetes workload provider is batchsandbox, backed by OpenSandbox's BatchSandbox, Pool, and SandboxSnapshot CRDs. The other provider adapts kubernetes-sigs/agent-sandbox. Docker is a separate runtime backend. Fast Sandbox is an additional Kubernetes integration selected by templateId, not a third kubernetes.workload_provider value; it delegates to the external FastPath/Fastlet platform for Firecracker microVMs.
+
+Lifecycle requests go to the server; command/file execution and browser traffic use resolved data-plane endpoints, directly or through an optional ingress gateway. SDKs cover Python, JavaScript/TypeScript, Java/Kotlin, Go, and C#/.NET, with CLI and MCP interfaces too. The upstream Playwright example runs automation inside the sandbox; it does not establish compatibility with this harness's remote Playwright WebSocket or MCP paths.
+
+Isolation and lifecycle semantics depend on the backend. Configured gVisor and Kata runtimes require operator-installed infrastructure. Confidential PeerPods use Kata's remote-VM model: the pod runs in a VM alongside the worker, not inside it; confidentiality additionally requires suitable hardware, attestation, and configuration. Docker pause freezes containers; BatchSandbox's rootfs snapshot path does not preserve process memory; Fast Sandbox supports memory-and-disk checkpoints. Do not equate every pause/resume API with preserved browser state or compare upstream create-ack latency with browser-ready latency.
+
+Sources: [AAIF project](https://aaif.io/projects/opensandbox), [OpenSandbox architecture snapshot](https://github.com/opensandbox-group/OpenSandbox/blob/3672e65aa9007f8416c20e5b0cfa3bc46a2b2a0f/docs/architecture/index.md), and [Playwright example](https://github.com/opensandbox-group/OpenSandbox/blob/3672e65aa9007f8416c20e5b0cfa3bc46a2b2a0f/docs/examples/playwright.md). This December upstream review does not change the pinned October evidence.
+
+----
+
 ## One proxy, five backend choices
 
 <img class="diagram" src="assets/proxy-backends.svg" width="1200" height="580" alt="The shared proxy identifies callers, resolves one endpoint per ID, and reaps idle sessions without live connections. Agent-sandbox and OpenShell share the SandboxClaim adapter; Substrate, KARS, and isola use distinct lifecycle adapters.">
@@ -254,6 +275,27 @@ Separate upstream OpenShell from the earlier harness adapter. In the v0.1.8 Kube
 
 Sources: [OpenShell v0.1.8 architecture](https://github.com/NVIDIA/OpenShell/blob/v0.1.8/docs/about/architecture.mdx) and [Kubernetes setup](https://github.com/NVIDIA/OpenShell/blob/v0.1.8/docs/kubernetes/setup.mdx).
 
+----
+
+## OpenSandbox policy is more than DNS
+
+- Per-sandbox egress policy plus operator restrictions
+- **DNS-only filtering leaves direct-IP access open**
+- `dns+nft` adds network-layer enforcement
+- Optional Credential Vault injects outbound credentials
+
+<p class="takeaway">Keep secrets outside the agent; constrain their use.</p>
+
+
+Note:
+Connect this to the opening requirement: no credentials in the agent. OpenSandbox's egress controls and Credential Vault are optional, configured components, not guarantees supplied by installing a lifecycle controller. DNS-only filtering gates name resolution, not direct-IP connections. The dns+nft mode adds nftables enforcement. Operator-owned restrictions can prevent sandbox policies from opening access to cluster networks and cloud metadata; verify actual network ranges and enforcement.
+
+For container workloads the egress component is a per-sandbox sidecar; Fast Sandbox instead uses a shared egress process per Fastlet with per-sandbox subjects. Credential Vault keeps real credentials on the trusted egress side and injects them into matching outbound HTTPS requests through TLS interception. It requires dns+nft, Credential Proxy configuration, and an outbound policy; prefer default deny with explicit destinations. The interception CA, egress component, and credential-management APIs are trusted infrastructure.
+
+Hiding a credential value does not prevent an agent from abusing an allowed authenticated operation. Restrict destinations and credential bindings, including methods and paths where appropriate, and retain application authorization. This does not solve prompt injection. Vault persistence and re-injection across pause/resume differ by backend; do not assume snapshots restore all credential state. These are upstream capabilities reviewed December 1, not results from the October harness.
+
+Sources: [Network security](https://github.com/opensandbox-group/OpenSandbox/blob/3672e65aa9007f8416c20e5b0cfa3bc46a2b2a0f/docs/guides/network-security.md) and [Credential Vault](https://github.com/opensandbox-group/OpenSandbox/blob/3672e65aa9007f8416c20e5b0cfa3bc46a2b2a0f/docs/guides/credential-vault.md).
+
 <!--
 ## isola
 
@@ -278,11 +320,14 @@ The upgrade installed checksum-verified runsc and its shim inside kind and confi
 | OpenShell-specific browser pool/image | OpenShell | Image, runtime, policy; rerun the workload |
 | Explicit memory suspend/resume | substrate | Application-state persistence oracle |
 | Running OpenClaw-style agents | KARS | Required targets under enforced egress |
+| Unified local-to-cluster sandbox API | OpenSandbox | Provider capabilities, endpoint auth, browser access |
 
 <p class="takeaway">Choose the lifecycle and boundary your workload actually needs.</p>
 
 Note:
 These are evaluation paths, not universal product recommendations. The exact tool, network destinations, expected session state, and operational budget should drive selection. A namespace-per-tenant model may also be useful outside Azure; the tested integration did not prove Azure-specific capabilities. OpenShell is an available adapter path, not a measured October recommendation; validate its chosen image and runtime before adopting it.
+
+OpenSandbox is an upstream platform evaluation path, not an installed proxy backend or an October benchmark participant. Its agent-sandbox provider can compose with the lifecycle controller used in the deep dive, but requires its own integration validation.
 
 ---
 
