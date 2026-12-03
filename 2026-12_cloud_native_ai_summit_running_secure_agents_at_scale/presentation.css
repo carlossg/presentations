@@ -138,6 +138,11 @@ body.sandbox-deck {
   font-size: 0.76em;
 }
 
+.sandbox-deck .reveal .unkernel-slide .diagram {
+  width: auto;
+  max-height: 420px;
+}
+
 .sandbox-deck .reveal .warning {
   border-left-color: #bc5400;
   background: #fff6e9;

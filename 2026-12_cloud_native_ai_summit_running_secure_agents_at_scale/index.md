@@ -82,7 +82,7 @@ A page can be untrusted even when the agent's task is legitimate. OpenClaw is an
 
 ----
 
-## Why Playwright?
+## Playwright as an Example
 
 - Chromium is stateful and multiprocess
 - Native WebSockets exercise the whole data plane
@@ -161,6 +161,23 @@ Lifecycle requests go to the server; command/file execution and browser traffic 
 Isolation and lifecycle semantics depend on the backend. Configured gVisor and Kata runtimes require operator-installed infrastructure. Confidential PeerPods use Kata's remote-VM model: the pod runs in a VM alongside the worker, not inside it; confidentiality additionally requires suitable hardware, attestation, and configuration. Docker pause freezes containers; BatchSandbox's rootfs snapshot path does not preserve process memory; Fast Sandbox supports memory-and-disk checkpoints. Do not equate every pause/resume API with preserved browser state or compare upstream create-ack latency with browser-ready latency.
 
 Sources: [AAIF project](https://aaif.io/projects/opensandbox), [OpenSandbox architecture snapshot](https://github.com/opensandbox-group/OpenSandbox/blob/3672e65aa9007f8416c20e5b0cfa3bc46a2b2a0f/docs/architecture/index.md), and [Playwright example](https://github.com/opensandbox-group/OpenSandbox/blob/3672e65aa9007f8416c20e5b0cfa3bc46a2b2a0f/docs/examples/playwright.md). This December upstream review does not change the pinned October evidence.
+
+----
+
+<!-- .slide: class="unkernel-slide" -->
+
+## unkernel: Linux in the browser
+
+<img class="diagram" src="assets/unkernel-browser.png" width="1440" height="800" alt="Unkernel running Debian GNU/Linux 13 in a browser, with Linux boot logs and a terminal showing uname -a and /etc/os-release.">
+
+<p class="compact">Linux kernel in WebAssembly. Unmodified ARM64 binaries.</p>
+
+Note:
+An alternative execution model, not a sixth proxy backend: the Linux kernel is compiled to WebAssembly, while unmodified aarch64 user programs run through the kwemu CPU emulator. The browser demo runs locally on the viewer's device; the SDK also supports Node. The screenshot was captured from the live browser demo on December 3, 2026, after booting Debian and running uname -a and cat /etc/os-release.
+
+For agents, this suggests browser-local Linux tooling without provisioning a remote pod per session. It does not establish that our Node/Chromium workload runs unchanged or at comparable speed. Host capabilities, networking, mounted files, and device access still need explicit policy; a real guest kernel is not by itself a complete agent-security boundary. This project was not integrated into the proxy or included in the October benchmarks. Boot timing visible in the screenshot is a single demo observation, not a comparable browser-ready benchmark.
+
+Sources: [unkernel introduction and execution model](https://docs.unkernel.dev/raw/.md), [source code](https://github.com/pithings/unkernel).
 
 ----
 
@@ -319,7 +336,6 @@ The upgrade installed checksum-verified runsc and its shim inside kind and confi
 | Fast assignment of prepared browsers | agent-sandbox | Warm capacity, runtime, and refill |
 | OpenShell-specific browser pool/image | OpenShell | Image, runtime, policy; rerun the workload |
 | Explicit memory suspend/resume | substrate | Application-state persistence oracle |
-| Running OpenClaw-style agents | KARS | Required targets under enforced egress |
 | Unified local-to-cluster sandbox API | OpenSandbox | Provider capabilities, endpoint auth, browser access |
 
 <p class="takeaway">Choose the lifecycle and boundary your workload actually needs.</p>
